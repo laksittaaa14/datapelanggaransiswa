@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudentCare Pinky | Statistik Akurat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap');
+        :root { --soft-pink: #fff5f7; --hot-pink: #f472b6; }
+        body { font-family: 'Quicksand', sans-serif; background-color: var(--soft-pink); overflow-x: hidden; }
+        .petal { position: absolute; background-color: #ffc0cb; border-radius: 150% 0 150% 0; opacity: 0.3; pointer-events: none; animation: flying 10s linear infinite; z-index: 0; }
+        @keyframes flying { 0% { transform: translate(0, -10%) rotate(0deg); opacity: 0; } 10% { opacity: 0.3; } 90% { opacity: 0.3; } 100% { transform: translate(100vw, 110vh) rotate(360deg); opacity: 0; } }
+        .pink-gradient { background: linear-gradient(135deg, #ffafbd 0%, #ffc3a0 100%); }
+        .glass-card { background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(12px); border: 2px solid #fce7f3; transition: all 0.3s ease; }
+        .btn-pink { background-color: var(--hot-pink); transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); color: white; font-weight: bold; }
+        .btn-pink:hover { background-color: #db2777; transform: scale(1.02); }
+        section { animation: fadeIn 0.5s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        #cameraView { background: #000; border-radius: 20px; width: 100%; max-width: 300px; height: 200px; object-fit: cover; }
+    </style>
+</head>
+<body>
+    <div id="petalContainer"></div>
+
+    <audio id="sndClick" src="https://assets.mixkit.co/active_storage/sfx/2568/2568-preview.mp3"></audio>
+    <audio id="sndSuccess" src="https://assets.mixkit.co/active_storage/sfx/1435/1435-preview.mp3"></audio>
+    <audio id="sndSnap" src="https://assets.mixkit.co/active_storage/sfx/541/541-preview.mp3"></audio>
+
+    <div id="loginPage" class="fixed inset-0 z-50 flex items-center justify-center pink-gradient">
+        <div class="bg-white p-10 rounded-[3rem] shadow-2xl w-full max-w-md text-center border-4 border-white">
+            <div class="text-6xl mb-4 animate-bounce">🌸</div>
+            <h1 class="text-3xl font-bold text-pink-600 mb-2">StudentCare</h1>
+            <p class="text-pink-400 mb-8 font-semibold italic">Silahkan masuk, Admin Cantik! ✨</p>
+            <div class="space-y-4">
+                <input type="text" id="username" placeholder="Username (admin)" class="w-full p-4 rounded-2xl border-2 border-pink-100 outline-none focus:border-pink-400 transition bg-pink-50/50">
+                <input type="password" id="password" placeholder="Password (admin123)" class="w-full p-4 rounded-2xl border-2 border-pink-100 outline-none focus:border-pink-400 transition bg-pink-50/50">
+                <button onclick="handleLogin()" class="w-full btn-pink py-4 rounded-2xl text-lg shadow-lg">Mulai Bekerja 🎀</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="mainApp" class="hidden min-h-screen flex relative z-10">
+        <aside class="w-72 bg-white/80 border-r-2 border-pink-100 p-8 flex flex-col backdrop-blur-md">
+            <div class="mb-12 text-center">
+                <div class="text-5xl mb-2">🍓</div>
+                <h2 class="text-xl font-bold text-pink-600">Pinky Admin</h2>
+            </div>
+            <nav class="flex-1 space-y-4 font-bold">
+                <button onclick="showSection('dashboard')" class="w-full text-left p-4 rounded-2xl hover:bg-pink-100 text-pink-700 transition">🏠 Dashboard</button>
+                <button onclick="showSection('input')" class="w-full text-left p-4 rounded-2xl hover:bg-pink-100 text-pink-700 transition">📝 Catat & Foto</button>
+                <button onclick="showSection('list')" class="w-full text-left p-4 rounded-2xl hover:bg-pink-100 text-pink-700 transition">📂 Riwayat Bukti</button>
+            </nav>
+            <button onclick="logout()" class="w-full p-4 bg-rose-100 text-rose-500 rounded-2xl font-bold">Logout 🚪</button>
+        </aside>
+
+        <main class="flex-1 p-10 overflow-y-auto">
+            <section id="dashboard" class="space-y-8">
+                <div class="flex justify-between items-end">
+                    <div>
+                        <h1 class="text-4xl font-black text-pink-800 uppercase tracking-tighter">Halo Admin Cantik! 🍬</h1>
+                        <p id="currentTimeDisplay" class="text-pink-400 font-bold"></p>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-xs font-bold text-pink-300 uppercase">Top Pelanggar:</span>
+                        <p id="topStudent" class="text-pink-600 font-black">-</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="glass-card p-8 rounded-[2.5rem] border-t-4 border-pink-400">
+                        <p class="text-xs font-black uppercase text-pink-400">Total Laporan</p>
+                        <h3 id="statTotal" class="text-5xl font-black text-pink-600">0</h3>
+                    </div>
+                    <div class="glass-card p-8 rounded-[2.5rem] border-t-4 border-purple-400">
+                        <p class="text-xs font-black uppercase text-pink-400">Siswa Unik</p>
+                        <h3 id="statStudents" class="text-5xl font-black text-purple-600">0</h3>
+                    </div>
+                    <div class="glass-card p-8 rounded-[2.5rem] border-t-4 border-orange-400">
+                        <p class="text-xs font-black uppercase text-pink-400">Total Poin Akumulasi</p>
+                        <h3 id="statSumPoints" class="text-5xl font-black text-orange-600">0</h3>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="bg-white p-8 rounded-[3rem] shadow-xl border-2 border-pink-50">
+                        <h4 class="text-pink-700 font-bold mb-4">Tren 5 Laporan Terakhir 📈</h4>
+                        <canvas id="pinkChart" height="150"></canvas>
+                    </div>
+                    <div class="bg-white p-8 rounded-[3rem] shadow-xl border-2 border-pink-50">
+                        <h4 class="text-pink-700 font-bold mb-4">Distribusi Kategori 📊</h4>
+                        <canvas id="categoryChart" height="150"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <section id="input" class="hidden max-w-4xl mx-auto">
+                <div class="bg-white p-10 rounded-[4rem] shadow-2xl border-4 border-pink-50 grid grid-cols-1 md:grid-cols-2 gap-10">
+                    <div>
+                        <h2 class="text-2xl font-black text-pink-700 mb-4">Bukti Foto 📸</h2>
+                        <video id="cameraView" autoplay playsinline class="border-4 border-pink-100 mb-4"></video>
+                        <canvas id="photoCanvas" class="hidden"></canvas>
+                        <img id="photoPreview" class="hidden w-full h-[200px] object-cover rounded-[20px] border-4 border-pink-400 mb-4">
+                        <div class="flex gap-2">
+                            <button onclick="takePhoto()" class="flex-1 p-3 bg-pink-500 text-white rounded-xl font-bold">Ambil 📸</button>
+                            <button onclick="resetPhoto()" class="p-3 bg-gray-100 text-gray-500 rounded-xl font-bold">Ulang 🔄</button>
+                        </div>
+                    </div>
+                    <form id="violationForm" class="space-y-4">
+                        <input type="text" id="vName" placeholder="Nama Siswa" required class="w-full p-4 bg-pink-50 rounded-2xl outline-none">
+                        <input type="text" id="vClass" placeholder="Kelas" required class="w-full p-4 bg-pink-50 rounded-2xl outline-none">
+                        <select id="vCategory" onchange="updateSubCategory()" class="w-full p-4 bg-pink-50 rounded-2xl outline-none">
+                            <option value="">-- Pilih Kategori --</option>
+                            <option value="Kedisiplinan">🚨 Kedisiplinan</option>
+                            <option value="Pakaian">👕 Pakaian</option>
+                            <option value="Perilaku">🤝 Perilaku</option>
+                        </select>
+                        <select id="vType" class="w-full p-4 bg-pink-50 rounded-2xl outline-none">
+                            <option value="">-- Detail --</option>
+                        </select>
+                        <input type="number" id="vPoints" placeholder="Poin" required class="w-full p-4 bg-pink-50 rounded-2xl outline-none">
+                        <button type="submit" class="w-full btn-pink py-5 rounded-[2rem] text-xl">SIMPAN ✨</button>
+                    </form>
+                </div>
+            </section>
+
+            <section id="list" class="hidden space-y-6">
+                <div class="flex justify-between items-center bg-white p-6 rounded-[2rem] shadow-lg">
+                    <h2 class="text-2xl font-black text-pink-800">Riwayat Berfoto 📂</h2>
+                    <button onclick="exportData()" class="px-8 py-3 bg-green-400 text-white rounded-2xl font-bold">Export Excel 📑</button>
+                </div>
+                <div class="bg-white rounded-[2.5rem] shadow-xl overflow-hidden">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-pink-100 text-pink-700 font-black uppercase">
+                            <tr>
+                                <th class="p-6">Bukti</th>
+                                <th class="p-6">Siswa</th>
+                                <th class="p-6">Pelanggaran</th>
+                                <th class="p-6">Poin</th>
+                                <th class="p-6">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dataTable" class="divide-y divide-pink-50"></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const violationData = {
+            "Kedisiplinan": ["Terlambat", "Bolos", "Izin Palsu"],
+            "Pakaian": ["Seragam Berantakan", "Atribut Kurang", "Salah Sepatu"],
+            "Perilaku": ["Berkata Kasar", "Ribut", "Main HP"]
+        };
+        let records = JSON.parse(localStorage.getItem('pinky_camera_records')) || [];
+        let capturedImg = null;
+        let lineChart, pieChart;
+
+        // Camera
+        const video = document.getElementById('cameraView');
+        const canvas = document.getElementById('photoCanvas');
+        const preview = document.getElementById('photoPreview');
+
+        async function initCamera() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                video.srcObject = stream;
+            } catch (err) { alert("Aktifkan kamera ya!"); }
+        }
+
+        function takePhoto() {
+            document.getElementById('sndSnap').play();
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+            capturedImg = canvas.toDataURL('image/jpeg', 0.5);
+            video.classList.add('hidden');
+            preview.src = capturedImg;
+            preview.classList.remove('hidden');
+        }
+
+        function resetPhoto() {
+            capturedImg = null;
+            video.classList.remove('hidden');
+            preview.classList.add('hidden');
+        }
+
+        // Logic
+        function handleLogin() {
+            if(document.getElementById('username').value === 'admin') {
+                document.getElementById('loginPage').classList.add('hidden');
+                document.getElementById('mainApp').classList.remove('hidden');
+                initApp();
+            }
+        }
+
+        function showSection(id) {
+            document.querySelectorAll('section').forEach(s => s.classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+            if(id === 'input') initCamera();
+            if(id === 'dashboard') updateDashboard();
+            if(id === 'list') renderTable();
+        }
+
+        function updateSubCategory() {
+            const cat = document.getElementById('vCategory').value;
+            const sub = document.getElementById('vType');
+            sub.innerHTML = '<option value="">-- Detail --</option>';
+            if(cat) violationData[cat].forEach(item => sub.innerHTML += `<option value="${item}">${item}</option>`);
+        }
+
+        document.getElementById('violationForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const data = {
+                id: Date.now(),
+                fullTime: new Date().toLocaleString('id-ID'),
+                name: document.getElementById('vName').value,
+                class: document.getElementById('vClass').value,
+                category: document.getElementById('vCategory').value,
+                type: document.getElementById('vType').value,
+                points: parseInt(document.getElementById('vPoints').value),
+                photo: capturedImg || 'https://via.placeholder.com/150'
+            };
+            records.push(data);
+            localStorage.setItem('pinky_camera_records', JSON.stringify(records));
+            document.getElementById('sndSuccess').play();
+            e.target.reset();
+            resetPhoto();
+            showSection('dashboard');
+        });
+
+        // Perbaikan Statistik
+        function updateDashboard() {
+            // 1. Total Laporan
+            document.getElementById('statTotal').innerText = records.length;
+            
+            // 2. Siswa Unik
+            const uniqueStudents = [...new Set(records.map(r => r.name))];
+            document.getElementById('statStudents').innerText = uniqueStudents.length;
+            
+            // 3. Total Akumulasi Poin
+            const sumPoints = records.reduce((sum, r) => sum + r.points, 0);
+            document.getElementById('statSumPoints').innerText = sumPoints;
+
+            // 4. Cari Top Pelanggar
+            if(records.length > 0) {
+                const counts = {};
+                records.forEach(r => counts[r.name] = (counts[r.name] || 0) + 1);
+                const top = Object.keys(counts).reduce((a, b) => counts[a] > counts[b] ? a : b);
+                document.getElementById('topStudent').innerText = `${top} (${counts[top]}x)`;
+            }
+
+            renderCharts();
+        }
+
+        function renderCharts() {
+            // Line Chart (Tren Poin)
+            const ctxLine = document.getElementById('pinkChart').getContext('2d');
+            if(lineChart) lineChart.destroy();
+            lineChart = new Chart(ctxLine, {
+                type: 'line',
+                data: {
+                    labels: records.slice(-5).map(r => r.name),
+                    datasets: [{ label: 'Poin', data: records.slice(-5).map(r => r.points), borderColor: '#f472b6', fill: true, backgroundColor: 'rgba(244, 114, 182, 0.1)', tension: 0.4 }]
+                }
+            });
+
+            // Pie Chart (Distribusi Kategori)
+            const ctxPie = document.getElementById('categoryChart').getContext('2d');
+            if(pieChart) pieChart.destroy();
+            
+            const cats = records.map(r => r.category);
+            const catData = {
+                'Kedisiplinan': cats.filter(c => c === 'Kedisiplinan').length,
+                'Pakaian': cats.filter(c => c === 'Pakaian').length,
+                'Perilaku': cats.filter(c => c === 'Perilaku').length
+            };
+
+            pieChart = new Chart(ctxPie, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(catData),
+                    datasets: [{
+                        data: Object.values(catData),
+                        backgroundColor: ['#f472b6', '#a855f7', '#fb923c']
+                    }]
+                }
+            });
+        }
+
+        function renderTable() {
+            const body = document.getElementById('dataTable');
+            body.innerHTML = records.slice().reverse().map((r, index) => {
+                const origIdx = records.length - 1 - index;
+                return `
+                <tr class="hover:bg-pink-50 transition">
+                    <td class="p-6"><img src="${r.photo}" class="w-16 h-16 object-cover rounded-lg"></td>
+                    <td class="p-6"><b>${r.name}</b><br><small>${r.class}</small></td>
+                    <td class="p-6"><span class="text-xs bg-pink-100 p-1 rounded">${r.category}</span><br>${r.type}</td>
+                    <td class="p-6"><span class="font-bold text-pink-600">${r.points}</span></td>
+                    <td class="p-6"><button onclick="deleteRecord(${origIdx})" class="text-rose-500 bg-rose-50 p-2 rounded-lg">🗑️</button></td>
+                </tr>`;
+            }).join('');
+        }
+
+        function deleteRecord(idx) {
+            if(confirm("Hapus data ini?")) {
+                records.splice(idx, 1);
+                localStorage.setItem('pinky_camera_records', JSON.stringify(records));
+                renderTable();
+                updateDashboard();
+            }
+        }
+
+        function exportData() {
+            const ws = XLSX.utils.json_to_sheet(records.map(({photo, ...r}) => r));
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Data");
+            XLSX.writeFile(wb, "StudentCare_Pinky.xlsx");
+        }
+
+        function createPetals() {
+            const container = document.getElementById('petalContainer');
+            for(let i = 0; i < 15; i++) {
+                const petal = document.createElement('div');
+                petal.className = 'petal';
+                petal.style.left = Math.random() * 100 + 'vw';
+                petal.style.width = Math.random() * 20 + 10 + 'px';
+                petal.style.height = petal.style.width;
+                petal.style.animationDelay = Math.random() * 10 + 's';
+                container.appendChild(petal);
+            }
+        }
+
+        function updateTime() {
+            document.getElementById('currentTimeDisplay').innerText = new Date().toLocaleString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        }
+
+        function logout() { location.reload(); }
+        function initApp() { updateDashboard(); renderTable(); updateTime(); createPetals(); setInterval(updateTime, 1000); }
+    </script>
+</body>
+</html>
